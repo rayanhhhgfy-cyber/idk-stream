@@ -33,9 +33,17 @@ const serverConfigs = {
   // until then.
   // Sandboxed 2026-11-28 at Rayyan's go-ahead (scoped override of the
   // no-sandbox rule, new servers only): 'allow-scripts allow-same-origin
-  // allow-presentation' — no allow-popups, no allow-top-navigation, so
-  // the providers' ad scripts cannot open popup tabs or redirect the top
-  // page from inside their frame. Same sandbox Lumi uses for CineSrc.
+  // allow-presentation allow-forms' — no allow-popups, no
+  // allow-top-navigation, so the providers' ad scripts cannot open popup
+  // tabs or redirect the top page from inside their frame. Same sandbox
+  // Lumi uses for CineSrc, plus allow-forms: BingeAPI + EmbedMaster play
+  // through a POST form (they submit a Turnstile token to unlock the
+  // video), and a sandbox without allow-forms blocks form submission, so
+  // the Play button would do nothing. allow-forms does NOT enable
+  // popups — those need allow-popups, which is deliberately absent.
+  // The click shield is skipped for sandboxed servers (see below): the
+  // sandbox already blocks what the shield guards against, and the shield
+  // would eat the first tap on the Turnstile checkbox / Play button.
   4: { name: 'autoembed.me', episodeOffset: 0, baseUrl: 'https://player.autoembed.me', badge: 'Backup' },
   // vidsrc.me 301-redirects to vidsrc.sh (verified 2026-11-28) — the embed
   // points at the canonical .sh domain directly so the player chain has
@@ -48,15 +56,15 @@ const serverConfigs = {
   // an API. Movie /embed/movie/{id}, TV /embed/tv/{id}?s={s}&e={e} (query
   // params, NOT /season/episode path). Lumi default params baked in:
   // autoplay=true, autonext=false, continueprompt=false.
-  15: { name: 'CineSrc', episodeOffset: 0, baseUrl: 'https://cinesrc.st', badge: 'Multi', movie: '/embed/movie/{id}?autoplay=true&autonext=false&continueprompt=false', tv: '/embed/tv/{id}?s={s}&e={e}&autoplay=true&autonext=false&continueprompt=false', sandbox: 'allow-scripts allow-same-origin allow-presentation' },
+  15: { name: 'CineSrc', episodeOffset: 0, baseUrl: 'https://cinesrc.st', badge: 'Multi', movie: '/embed/movie/{id}?autoplay=true&autonext=false&continueprompt=false', tv: '/embed/tv/{id}?s={s}&e={e}&autoplay=true&autonext=false&continueprompt=false', sandbox: 'allow-scripts allow-same-origin allow-presentation allow-forms' },
   // BingeAPI (19): https://bingeapi.st/embed/movie/{id} and
   // /embed/tv/{id}/{s}/{e} — the standard embed shape, no template
   // needed. No key, no ads, 12 servers behind one iframe (per its docs).
-  19: { name: 'BingeAPI', episodeOffset: 0, baseUrl: 'https://bingeapi.st', badge: 'No Ads', sandbox: 'allow-scripts allow-same-origin allow-presentation' },
+  19: { name: 'BingeAPI', episodeOffset: 0, baseUrl: 'https://bingeapi.st', badge: 'No Ads', sandbox: 'allow-scripts allow-same-origin allow-presentation allow-forms' },
   // EmbedMaster (20): https://embedmaster.link/movie/{id} and
   // /tv/{id}/{s}/{e} — note NO /embed/ prefix, so template-based.
   // 10+ servers, 4K titles (per its docs). No account needed.
-  20: { name: 'EmbedMaster', episodeOffset: 0, baseUrl: 'https://embedmaster.link', badge: '4K', movie: '/movie/{id}', tv: '/tv/{id}/{s}/{e}', sandbox: 'allow-scripts allow-same-origin allow-presentation' },
+  20: { name: 'EmbedMaster', episodeOffset: 0, baseUrl: 'https://embedmaster.link', badge: '4K', movie: '/movie/{id}', tv: '/tv/{id}/{s}/{e}', sandbox: 'allow-scripts allow-same-origin allow-presentation allow-forms' },
 };
 
 export default function PlayerContainer({ type, id, season, episode, autoPlayNext, onNextEpisode, nextEpisodeTitle, episodeRuntime, onSyncTime, title, year }) {
@@ -102,6 +110,12 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
   // own native <video> element and have no ad redirects to eat.
   // User-visible behaviour: the first tap on the video does nothing;
   // the second tap plays. That is the trade-off for no redirects.
+  // Skipped for sandboxed servers (CineSrc/BingeAPI/EmbedMaster): the
+  // sandbox already blocks popups (no allow-popups) and top-navigation
+  // (no allow-top-navigation), so the shield's protection is redundant
+  // there — and the shield would eat the first tap on BingeAPI's
+  // Turnstile checkbox / EmbedMaster's Play button, which need a real tap
+  // to unlock the video. Unsandboxed servers keep the shield.
   const [clickShieldArmed, setClickShieldArmed] = useState(true);
   useEffect(() => {
     // setTimeout avoids the set-state-in-effect lint error, matching the
@@ -932,7 +946,7 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
             and the CAPTCHA could never be solved (regression 2026-11-28:
             autoembed/VAPlayer "403 / invalid api token" on the new
             version while the previous version played). */}
-        {playerReady && !isDirectServer && !serverConfigs[currentServer].isHls && clickShieldArmed && !embedBlocked && (
+        {playerReady && !isDirectServer && !serverConfigs[currentServer].isHls && clickShieldArmed && !embedBlocked && !serverConfigs[currentServer]?.sandbox && (
           <div
             aria-hidden="true"
             data-click-shield="true"
