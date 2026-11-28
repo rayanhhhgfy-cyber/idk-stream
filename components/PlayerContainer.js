@@ -15,14 +15,18 @@ const serverConfigs = {
   // SmashyStream (12) and Nontongo (13) were added 2026-11-23 and removed
   // the same day: both played when opened directly but are blocked when
   // embedded on this site ("This content is blocked" — domain allowlist).
-  // Bingr (14) REMOVED 2026-11-28 at Rayyan's order ("delete bingr"): it was
-  // NOT an embed — a server-side resolver + HLS proxy (ported from Lumi
-  // 2026-11-23) that played in the site's own native <video> player — but
+  // Archive (11) REMOVED 2026-11-28 at Rayyan's order ("delete archive"):
+  // it was the Internet Archive direct player (native <video> fed by
+  // /api/archive). Rayyan first said "delete bingr" then corrected
+  // himself — Bingr stays, Archive goes. The /api/archive route remains
+  // as dead code (no file-delete in the GitHub connector) — nothing in
+  // the player references it anymore.
+  // Bingr (14) is NOT an embed: a server-side resolver + HLS proxy (ported
+  // from Lumi 2026-11-23) that plays in the site's own native <video> player,
+  // so no provider ever sees this domain as an embedding origin. NOTE:
   // Bingr blocks every datacenter IP (Vercel/Render/Cloudflare Workers),
-  // so it could only ever work through a home-PC tunnel, which was never
-  // run. The route (app/api/player/bingr/route.js) and lib/bingr-player.js
-  // remain as dead code (no file-delete in the GitHub connector) — nothing
-  // in the player references them anymore.
+  // so it only works through a home-PC tunnel, which was never run — the
+  // player still 502s for it from the site (see TUNNEL-SETUP.md).
   // CineSrc (15), VidSrc.buzz (16), VidFast (17) and VidSrc.wtf (18) were
   // added 2026-11-23 at Rayyan's direct order, ported from Lumi's provider
   // list. Live browser test on Fight Club (TMDB 550) 2026-11-23: ALL FOUR
@@ -37,7 +41,7 @@ const serverConfigs = {
   // STILL UNPROVEN until a live browser test; do not claim they play
   // until then.
   // Sandboxed 2026-11-28 at Rayyan's go-ahead (scoped override of the
-  // no-sandbox rule, new servers only): 'allow-scripts allow-same-origin
+  // no-sandbox rule): 'allow-scripts allow-same-origin allow-presentation
   // allow-presentation allow-forms' — no allow-popups, no
   // allow-top-navigation, so the providers' ad scripts cannot open popup
   // tabs or redirect the top page from inside their frame. Same sandbox
@@ -46,6 +50,13 @@ const serverConfigs = {
   // without allow-forms blocks form submission, so the Play button would
   // do nothing. allow-forms does NOT enable popups — those need
   // allow-popups, which is deliberately absent.
+  // Extended 2026-11-28 to autoembed/vidsrc/VAPlayer at Rayyan's order
+  // ("block every single redirect"): the sandbox is the ONLY parent-side
+  // mechanism that stops a popup opened from inside a cross-origin
+  // iframe — the top window's window.open patch cannot reach in there.
+  // RISK: a provider may detect the sandbox and refuse to play (EmbedMaster
+  // does). If one of the three stops playing on Rayyan's real phone,
+  // unsandbox that one only.
   // The click shield is skipped for sandboxed servers (see below): the
   // sandbox already blocks what the shield guards against, and the shield
   // would eat the first tap on the Turnstile checkbox / Play button.
@@ -54,13 +65,13 @@ const serverConfigs = {
   // attribute from iframe or open the player in a new tab", reported by
   // Rayyan on his phone). BingeAPI plays fine sandboxed; CineSrc too.
   // EmbedMaster keeps the click shield + RedirectBlocker for popups.
-  4: { name: 'autoembed.me', episodeOffset: 0, baseUrl: 'https://player.autoembed.me', badge: 'Backup' },
+  4: { name: 'autoembed.me', episodeOffset: 0, baseUrl: 'https://player.autoembed.me', badge: 'Backup', sandbox: 'allow-scripts allow-same-origin allow-presentation allow-forms' },
   // vidsrc.me 301-redirects to vidsrc.sh (verified 2026-11-28) — the embed
   // points at the canonical .sh domain directly so the player chain has
   // one fewer redirect hop (its gate tokens expire in ~1 min).
-  5: { name: 'vidsrc.me', episodeOffset: 0, baseUrl: 'https://vidsrc.sh', badge: 'Multi-Lang' },
-  6: { name: 'VAPlayer', episodeOffset: 0, baseUrl: 'https://vaplayer.ru', badge: 'VidAPI' },
-  11: { name: 'Archive', isArchive: true, badge: 'Free' },
+  5: { name: 'vidsrc.me', episodeOffset: 0, baseUrl: 'https://vidsrc.sh', badge: 'Multi-Lang', sandbox: 'allow-scripts allow-same-origin allow-presentation allow-forms' },
+  6: { name: 'VAPlayer', episodeOffset: 0, baseUrl: 'https://vaplayer.ru', badge: 'VidAPI', sandbox: 'allow-scripts allow-same-origin allow-presentation allow-forms' },
+  14: { name: 'Bingr', isBingr: true, badge: 'Direct' },
   // CineSrc (15): ported from Lumi (tmdb-player-sources.ts) — embed, not
   // an API. Movie /embed/movie/{id}, TV /embed/tv/{id}?s={s}&e={e} (query
   // params, NOT /season/episode path). Lumi default params baked in:
@@ -109,18 +120,26 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
   const [miniPip, setMiniPip] = useState(false);
 
   // ── Click shield (anti-redirect) ──
-  // The provider players (autoembed/vidsrc/VAPlayer) run in cross-origin
-  // iframes, so their ad scripts cannot be patched from here — and the
-  // player iframe must NOT get a sandbox attribute (providers detect it
-  // and break). Instead, an invisible overlay covers the player and
-  // swallows the FIRST click (the ad-triggering click), then steps aside
-  // so real playback clicks reach the player. The shield re-arms every
-  // time the player reloads (server / title / episode / quality change).
-  // It is only rendered over iframe players — Archive plays in our
+  // The provider players run in cross-origin iframes, so their ad scripts
+  // cannot be patched from here — and the top window's window.open patch
+  // cannot reach inside them, so a tap inside the player could still open
+  // a popup tab. The sandbox attribute (no allow-popups, no
+  // allow-top-navigation) is what actually stops that: it blocks popups
+  // and top-page redirects from inside the frame. 2026-11-28 it went on
+  // CineSrc/BingeAPI (both play fine sandboxed) and then on
+  // autoembed/vidsrc/VAPlayer at Rayyan's order ("block every single
+  // redirect"). EmbedMaster is the one exception: its player detects the
+  // sandbox and refuses to play, so it stays unsandboxed with the shield.
+  // The shield itself is an invisible overlay that swallows the FIRST
+  // click (the ad-triggering click), then steps aside so real playback
+  // clicks reach the player. It re-arms every time the player reloads
+  // (server / title / episode / quality change), and it is skipped for
+  // sandboxed servers (the sandbox already blocks what it guards).
+  // It is only rendered over iframe players — Bingr plays in our
   // own native <video> element and has no ad redirects to eat.
   // User-visible behaviour: the first tap on the video does nothing;
   // the second tap plays. That is the trade-off for no redirects.
-  // Skipped for sandboxed servers (CineSrc/BingeAPI): the
+  // Skipped for sandboxed servers (CineSrc/BingeAPI/autoembed/vidsrc/VAPlayer): the
   // sandbox already blocks popups (no allow-popups) and top-navigation
   // (no allow-top-navigation), so the shield's protection is redundant
   // there — and the shield would eat the first tap on BingeAPI's
@@ -217,23 +236,22 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
     };
   }, [iframeLoading, playerReady, embedBlocked]);
 
-  // Internet Archive direct player (Lumi's Archive provider): native <video>
-  // fed by /api/archive, which searches archive.org's public movie catalog.
-  const [archiveUrl, setArchiveUrl] = useState('');
-  const [archiveType, setArchiveType] = useState('video/mp4');
-  const [archiveTitle, setArchiveTitle] = useState('');
-  const archiveAlternativesRef = useRef([]);
+  // Bingr direct player (ported from Lumi): /api/player/bingr resolves a
+  // stream server-side and /api/player/media proxies the HLS playlist.
+  const [bingrUrl, setBingrUrl] = useState('');
+  const [bingrType, setBingrType] = useState('application/vnd.apple.mpegurl');
+  const [bingrTitle, setBingrTitle] = useState('');
 
-  // Direct (non-iframe) server — Archive only (Bingr removed 2026-11-28) —
+  // Direct (non-iframe) server — Bingr only (Archive removed 2026-11-28) —
   // plays in the native <video> player fed by its resolver endpoint.
-  const isDirectServer = currentServer === 11;
-  const directUrl = currentServer === 11 ? archiveUrl : '';
-  const directType = currentServer === 11 ? archiveType : 'video/mp4';
-  const directTitle = currentServer === 11 ? archiveTitle : title;
+  const isDirectServer = currentServer === 14;
+  const directUrl = currentServer === 14 ? bingrUrl : '';
+  const directType = currentServer === 14 ? bingrType : 'video/mp4';
+  const directTitle = currentServer === 14 ? bingrTitle : title;
 
   const buildUrl = (server) => {
     const cfg = serverConfigs[server];
-    if (!cfg || cfg.isHls || cfg.isArchive) return '';
+    if (!cfg || cfg.isHls || cfg.isBingr) return '';
     const ep = isTv ? Number(episode) + cfg.episodeOffset : null;
     // The three working embed providers share one URL shape:
     // /embed/movie/{id} and /embed/tv/{id}/{season}/{episode}.
@@ -253,33 +271,29 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
     return url;
   };
 
-  // Archive: resolve a free copy from /api/archive when the server is picked
+  // Bingr: resolve a direct HLS stream from /api/player/bingr when picked
   useEffect(() => {
-    if (currentServer !== 11) return;
-    if (!title) {
-      setEmbedBlocked(true);
-      setLoadErrorMessage('Archive needs a title to search.');
-      setIframeLoading(false);
-      return;
-    }
+    if (currentServer !== 14) return;
     let cancelled = false;
     setIframeLoading(true);
     setEmbedBlocked(false);
     setLoadErrorMessage('');
-    const params = new URLSearchParams({ title, type: type || 'movie' });
-    if (year) params.set('year', String(year));
-    fetch(`/api/archive?${params.toString()}`)
+    const params = new URLSearchParams({ tmdbId: String(id), type: type || 'movie' });
+    if (isTv) {
+      params.set('season', String(season));
+      params.set('episode', String(episode));
+    }
+    fetch(`/api/player/bingr?${params.toString()}`)
       .then(async (r) => {
         const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(data?.error || 'Archive search failed');
+        if (!r.ok) throw new Error(data?.error || 'Bingr resolve failed');
         if (cancelled) return;
-        archiveAlternativesRef.current = data.alternatives || [];
-        setArchiveTitle(data.title || title);
-        setArchiveType(data.contentType || 'video/mp4');
-        setArchiveUrl(data.streamUrl || '');
+        setBingrTitle(data.title || title);
+        setBingrType('application/vnd.apple.mpegurl');
+        setBingrUrl(data.streamUrl || '');
         if (!data.streamUrl) {
           setEmbedBlocked(true);
-          setLoadErrorMessage('No free copy found on Internet Archive for this title.');
+          setLoadErrorMessage('Bingr could not find a stream for this title.');
           setIframeLoading(false);
         }
       })
@@ -287,12 +301,14 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
         if (cancelled) return;
         setEmbedBlocked(true);
         setIframeLoading(false);
-        setLoadErrorMessage('Archive search failed. Try another server.');
+        setLoadErrorMessage('Bingr is unavailable. Try another server.');
       });
     return () => { cancelled = true; };
-  }, [currentServer, title, year, type]);
+  }, [currentServer, id, type, season, episode, isTv, title]);
 
-  // Direct playback (Archive only): native <video>, hls.js for HLS streams.
+  // Direct playback (Bingr only): native <video>, hls.js for HLS streams.
+  // Bingr's proxied stream URL has no .m3u8 extension, but it is always an
+  // HLS playlist served by /api/player/media, so it always counts as HLS.
   useEffect(() => {
     let isMounted = true;
     if (!playerReady || !isDirectServer || !directUrl) return;
@@ -321,18 +337,9 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
     };
     const handleError = () => {
       if (!isMounted) return;
-      // Archive: fall through to the next alternative file, like Lumi's direct player
-      if (currentServer === 11) {
-        const next = archiveAlternativesRef.current.shift();
-        if (next?.streamUrl) {
-          setArchiveType(next.contentType || 'video/mp4');
-          setArchiveUrl(next.streamUrl);
-          return;
-        }
-      }
       setIframeLoading(false);
       setEmbedBlocked(true);
-      setLoadErrorMessage('Archive stream failed. Try another server.');
+      setLoadErrorMessage('Bingr stream failed. Try another server.');
     };
 
     video.addEventListener('playing', handlePlaying);
@@ -341,7 +348,7 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
     video.addEventListener('error', handleError);
 
     let hls = null;
-    const isHlsUrl = /\.m3u8($|\?)/i.test(directUrl);
+    const isHlsUrl = currentServer === 14 || /\.m3u8($|\?)/i.test(directUrl);
     if (isHlsUrl && !video.canPlayType('application/vnd.apple.mpegurl') && Hls.isSupported()) {
       hls = new Hls({ enableWorker: true, lowLatencyMode: true, backBufferLength: 30 });
       hls.loadSource(directUrl);
@@ -884,7 +891,7 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
         }}
       >
 
-        {playerReady && !serverConfigs[currentServer].isHls && !serverConfigs[currentServer].isArchive && (
+        {playerReady && !serverConfigs[currentServer].isHls && !serverConfigs[currentServer].isBingr && (
           <iframe
             key={`${currentServer}-${id}-${season}-${episode}-${quality}`}
             ref={iframeRef}
@@ -906,7 +913,7 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
             (the ad-triggering click) and then steps aside. Rendered above
             the iframe (zIndex 15) but below the PiP button (25) and the
             auto-play countdown (20), so those stay clickable. Only for
-            iframe players; never over the native Archive <video>.
+            iframe players; never over the native Bingr <video>.
             It also steps aside on a genuine drag (pointer moved > 8px):
             the providers' CAPTCHAs are drag-based and a drag never fires
             a click, so a click-only shield would eat every drag forever
