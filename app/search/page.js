@@ -28,7 +28,7 @@
 "use client";
 
 // ── IMPORTS ──
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 
 // useSearchParams: reads URL query parameters (the "?q=batman" part)
 import { useSearchParams } from 'next/navigation';
@@ -64,6 +64,19 @@ function SearchContent() {
   // Are we currently waiting for search results?
   const [loading, setLoading] = useState(false);
 
+  // Did the search fail after all retries? (Distinct from "no matches":
+  // a failed search shows "temporarily unavailable", not "No results found".)
+  const [searchError, setSearchError] = useState(false);
+
+  // Bumps when the user taps "Try again" — re-runs the search effect
+  // for the same query (the effect only re-runs when its deps change).
+  const [retryCount, setRetryCount] = useState(0);
+
+  // Guards against stale runs: retries stretch a search out, so a newer
+  // query (or a "Try again" tap) must not be overwritten by an older run.
+  const searchRunRef = useRef(0);
+  const retryTimerRef = useRef(null);
+
 
   // ── EFFECT: Search TMDB when the query changes ──
   // Uses debouncing: waits 400ms after the user stops typing
@@ -73,41 +86,65 @@ function SearchContent() {
     // If the search box is empty, clear results and stop.
     if (!query.trim()) {
       setResults([]);
+      setSearchError(false);
       return;
     }
 
-    // The search function — fetches results from TMDB.
+    // This run's id — older runs stop touching state once a newer
+    // search (or a "Try again" tap) starts.
+    const runId = ++searchRunRef.current;
+
+    // The search function — fetches results from TMDB, retrying a
+    // failed /api/search call up to 3 times with backoff (~500ms, ~1s)
+    // before giving up. A transient failure (cold start, network
+    // hiccup) must not masquerade as "No results found".
     const search = async () => {
       setLoading(true);
+      setSearchError(false);
       try {
-        // Ask TMDB for results matching the query.
-        const data = await fetchSearch(query);
-
-        // Filter results to only include movies and TV shows.
-        // TMDB's multi-search also returns "person" results,
-        // which we don't want (we only show movies and TV shows).
-        // Then take the first 24 results (to keep the page manageable).
-        const filtered = (data.results || [])
-          .filter(item => item.media_type === 'movie' || item.media_type === 'tv')
-          .slice(0, 24);
-
-        setResults(filtered);
-      } catch (err) {
-        console.error('Search error:', err);
+        let lastErr = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          if (attempt > 0) {
+            await new Promise((resolve) => {
+              retryTimerRef.current = setTimeout(resolve, attempt === 1 ? 500 : 1000);
+            });
+            if (searchRunRef.current !== runId) return;
+          }
+          try {
+            const data = await fetchSearch(query);
+            if (searchRunRef.current !== runId) return;
+            const filtered = (data.results || [])
+              .filter(item => item.media_type === 'movie' || item.media_type === 'tv')
+              .slice(0, 24);
+            setResults(filtered);
+            setSearchError(false);
+            return;
+          } catch (err) {
+            lastErr = err;
+            console.error(`Search error (attempt ${attempt + 1}/3):`, err);
+          }
+        }
+        if (searchRunRef.current !== runId) return;
+        console.error('Search failed after 3 attempts:', lastErr);
+        setResults([]);
+        setSearchError(true);
       } finally {
-        setLoading(false);
+        // Only the current run may clear the spinner — a stale run
+        // returning early must not hide the new run's loading state.
+        if (searchRunRef.current === runId) setLoading(false);
       }
     };
 
     // Set up the debounce timer: wait 400ms before searching.
-    // If the user types another character within 400ms, the old
-    // timer is cancelled (clearTimeout) and a new 400ms timer starts.
     const debounce = setTimeout(search, 400);
 
-    // Cleanup: cancel the timer if the query changes again
-    // before the 400ms is up. This is the debounce mechanism!
-    return () => clearTimeout(debounce);
-  }, [query]); // Re-run whenever the query changes.
+    // Cleanup: cancel the timer (and any pending retry wait) if the
+    // query changes again before the 400ms is up.
+    return () => {
+      clearTimeout(debounce);
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    };
+  }, [query, retryCount]); // Re-run whenever the query changes or "Try again" is tapped.
 
 
   // ── EFFECT: Sync with URL query parameter ──
@@ -265,13 +302,33 @@ function SearchContent() {
 
       {/* ── Empty State: No results found ──
           Shows when the user searched but nothing matched. */}
-      {!loading && query && results.length === 0 && (
+      {!loading && query && results.length === 0 && !searchError && (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px 20px', textAlign: 'center' }}>
           <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: 'rgba(255,255,255,0.04)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '24px' }}>
             <SearchIcon style={{ width: 36, height: 36, color: '#333' }} />
           </div>
           <h2 style={{ color: 'white', fontSize: '1.3rem', fontWeight: 700, marginBottom: '8px' }}>No results found</h2>
           <p style={{ color: '#555', fontSize: '0.95rem' }}>Try searching with different keywords.</p>
+        </div>
+      )}
+
+      {/* ── Error State: search failed after retries ──
+          Distinct from "No results found": the request itself failed,
+          so we say so and offer a retry instead of pretending
+          nothing matched. */}
+      {!loading && query && searchError && (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px 20px', textAlign: 'center' }}>
+          <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: 'rgba(229,9,20,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '24px' }}>
+            <SearchIcon style={{ width: 36, height: 36, color: '#e50914' }} />
+          </div>
+          <h2 style={{ color: 'white', fontSize: '1.3rem', fontWeight: 700, marginBottom: '8px' }}>Search is temporarily unavailable</h2>
+          <p style={{ color: '#555', fontSize: '0.95rem', marginBottom: '24px' }}>Something went wrong while searching. Please try again.</p>
+          <button
+            onClick={() => setRetryCount((c) => c + 1)}
+            style={{ background: '#e50914', border: 'none', borderRadius: '999px', padding: '12px 28px', color: 'white', fontSize: '1rem', fontWeight: 700, cursor: 'pointer' }}
+          >
+            Try again
+          </button>
         </div>
       )}
     </div>
