@@ -223,9 +223,12 @@ function SearchContent() {
 
       {/* ── Search Results Grid ──
           Shows the results in a responsive grid of MovieCards.
-          "auto-fill" creates as many columns as will fit. */}
+          "auto-fill" creates as many columns as will fit.
+          data-search-results marks OUR OWN rendered content: the redirect
+          blocker (RedirectBlocker.js) must never remove anything inside
+          this container, no matter what its inline styles look like. */}
       {!loading && results.length > 0 && (
-        <div>
+        <div data-search-results>
           {/* Results count text */}
           <p style={{ color: '#666', fontSize: '0.9rem', marginBottom: '24px' }}>
             Found <span style={{ color: 'white', fontWeight: 600 }}>{results.length}</span> results for "<span style={{ color: '#e50914' }}>{query}</span>"

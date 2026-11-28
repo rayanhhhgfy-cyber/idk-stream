@@ -506,6 +506,20 @@ export default function RedirectBlocker() {
     // │  childList: true  = watch for new elements being added        │
     // │  subtree: true    = watch EVERYTHING, not just top-level      │
     // └────────────────────────────────────────────────────────────────┘
+    // ── OUR OWN CONTENT: never touch the search results ──
+    // The search page renders its result cards inside a container marked
+    // with data-search-results. The observer (Protection #6) and the sweep
+    // (Protection #7) must NEVER remove anything inside that container —
+    // or the container itself — no matter what its inline styles look like.
+    // This is the same idea as the data-safe-overlay escape hatch used for
+    // the sidebar backdrop, and it protects the site's own rendered
+    // content from being mistaken for an injected ad overlay.
+    const isSearchResults = (node) =>
+      node && node.nodeType === 1 && (
+        node.hasAttribute('data-search-results') ||
+        (typeof node.closest === 'function' && node.closest('[data-search-results]'))
+      );
+
     const observer = new MutationObserver((mutations) => {
 
       // Loop through each batch of changes (mutations).
@@ -518,6 +532,9 @@ export default function RedirectBlocker() {
           // nodeType 1 = Element (like <div>, <script>, etc.)
           // nodeType 3 = Text (just text, not an element)
           if (node.nodeType !== 1) continue;
+
+          // Never touch our own search results (see isSearchResults above).
+          if (isSearchResults(node)) continue;
 
           // ── CHECK 1: Remove injected meta-refresh tags ──
           // <meta http-equiv="refresh" content="0;url=http://bad-site.com">
@@ -669,6 +686,8 @@ export default function RedirectBlocker() {
 
       // Find and remove any rogue iframes that aren't our player.
       document.querySelectorAll('iframe:not([data-player])').forEach((iframe) => {
+        // Never touch anything inside our own search results.
+        if (isSearchResults(iframe)) return;
         const src = iframe.getAttribute('src') || '';
         // Only remove if it's not one of our trusted video sources.
         if (!src.includes('vidsrc') && !src.includes('vidking') && !src.includes('embed.su') && !src.includes('ezvidapi') && !src.includes('autoembed') && !src.includes('vaplayer') && !src.includes('vidapi') && !src.includes('youtube') && !src.includes('youtube-nocookie') && src !== '') {
@@ -680,6 +699,8 @@ export default function RedirectBlocker() {
       // Find and remove overlay anchors (links) with target="_blank".
       // target="_blank" means "open in a new tab" — often used by ads.
       document.querySelectorAll('a[target="_blank"]').forEach((a) => {
+        // Never touch anything inside our own search results.
+        if (isSearchResults(a)) return;
         const style = window.getComputedStyle(a);
         // If it's positioned as a fixed overlay or has a very high z-index,
         // it's almost certainly an ad click-catcher.
