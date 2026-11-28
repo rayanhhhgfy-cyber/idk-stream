@@ -24,6 +24,13 @@ const serverConfigs = {
   // BLOCKED — blank player, "This content is blocked" (domain allowlist).
   // Removed 2026-11-25 at Rayyan's order ("remove the dead servers").
   // Do not re-add without a live browser test proving they play here.
+  // Re-added 2026-11-28 at Rayyan's order (CineSrc 15 + BingeAPI 19 +
+  // EmbedMaster 20): curl tests on Fight Club (TMDB 550) + Game of
+  // Thrones (1399 S1E1) returned the real player page WITH Referer
+  // idk-stream.vercel.app — no "This content is blocked" page — so the
+  // domain allowlist does not block this site for these three. PLAYBACK
+  // STILL UNPROVEN until a live browser test; do not claim they play
+  // until then.
   4: { name: 'autoembed.me', episodeOffset: 0, baseUrl: 'https://player.autoembed.me', badge: 'Backup' },
   // vidsrc.me 301-redirects to vidsrc.sh (verified 2026-11-28) — the embed
   // points at the canonical .sh domain directly so the player chain has
@@ -32,6 +39,19 @@ const serverConfigs = {
   6: { name: 'VAPlayer', episodeOffset: 0, baseUrl: 'https://vaplayer.ru', badge: 'VidAPI' },
   11: { name: 'Archive', isArchive: true, badge: 'Free' },
   14: { name: 'Bingr', isBingr: true, badge: 'Direct' },
+  // CineSrc (15): ported from Lumi (tmdb-player-sources.ts) — embed, not
+  // an API. Movie /embed/movie/{id}, TV /embed/tv/{id}?s={s}&e={e} (query
+  // params, NOT /season/episode path). Lumi default params baked in:
+  // autoplay=true, autonext=false, continueprompt=false.
+  15: { name: 'CineSrc', episodeOffset: 0, baseUrl: 'https://cinesrc.st', badge: 'Multi', movie: '/embed/movie/{id}?autoplay=true&autonext=false&continueprompt=false', tv: '/embed/tv/{id}?s={s}&e={e}&autoplay=true&autonext=false&continueprompt=false' },
+  // BingeAPI (19): https://bingeapi.st/embed/movie/{id} and
+  // /embed/tv/{id}/{s}/{e} — the standard embed shape, no template
+  // needed. No key, no ads, 12 servers behind one iframe (per its docs).
+  19: { name: 'BingeAPI', episodeOffset: 0, baseUrl: 'https://bingeapi.st', badge: 'No Ads' },
+  // EmbedMaster (20): https://embedmaster.link/movie/{id} and
+  // /tv/{id}/{s}/{e} — note NO /embed/ prefix, so template-based.
+  // 10+ servers, 4K titles (per its docs). No account needed.
+  20: { name: 'EmbedMaster', episodeOffset: 0, baseUrl: 'https://embedmaster.link', badge: '4K', movie: '/movie/{id}', tv: '/tv/{id}/{s}/{e}' },
 };
 
 export default function PlayerContainer({ type, id, season, episode, autoPlayNext, onNextEpisode, nextEpisodeTitle, episodeRuntime, onSyncTime, title, year }) {
