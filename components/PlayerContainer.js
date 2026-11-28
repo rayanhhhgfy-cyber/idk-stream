@@ -302,6 +302,17 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
       if (!isMounted) return;
       setIsBuffering(true);
     };
+    // iOS Safari has no sticky activation like Chromium: play() called
+    // here (after the resolver fetch broke the tap's gesture chain) is
+    // rejected, so `playing` never fires even though the video is ready
+    // — and the "Loading player..." spinner would stay up forever over
+    // a perfectly playable video. Clear the spinner as soon as the
+    // video can play, so the user sees it with controls and taps play.
+    const handleCanPlay = () => {
+      if (!isMounted) return;
+      setIframeLoading(false);
+      setIsBuffering(false);
+    };
     const handleError = () => {
       if (!isMounted) return;
       // Archive: fall through to the next alternative file, like Lumi's direct player
@@ -320,6 +331,7 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
 
     video.addEventListener('playing', handlePlaying);
     video.addEventListener('waiting', handleWaiting);
+    video.addEventListener('canplay', handleCanPlay);
     video.addEventListener('error', handleError);
 
     let hls = null;
@@ -332,7 +344,7 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
         if (!isMounted) return;
         setIframeLoading(false);
         setEmbedBlocked(false);
-        video.play().catch(() => {});
+        video.play().catch(() => { if (isMounted) setIframeLoading(false); });
       });
       hls.on(Hls.Events.ERROR, (event, data) => {
         if (!isMounted) return;
@@ -348,7 +360,7 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
     } else {
       video.src = directUrl;
       video.load();
-      video.play().catch(() => {});
+      video.play().catch(() => { if (isMounted) setIframeLoading(false); });
     }
 
     return () => {
@@ -356,6 +368,7 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
       if (hls) hls.destroy();
       video.removeEventListener('playing', handlePlaying);
       video.removeEventListener('waiting', handleWaiting);
+      video.removeEventListener('canplay', handleCanPlay);
       video.removeEventListener('error', handleError);
     };
   }, [currentServer, directUrl, playerReady, isDirectServer]);
