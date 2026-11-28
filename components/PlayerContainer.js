@@ -31,6 +31,11 @@ const serverConfigs = {
   // domain allowlist does not block this site for these three. PLAYBACK
   // STILL UNPROVEN until a live browser test; do not claim they play
   // until then.
+  // Sandboxed 2026-11-28 at Rayyan's go-ahead (scoped override of the
+  // no-sandbox rule, new servers only): 'allow-scripts allow-same-origin
+  // allow-presentation' — no allow-popups, no allow-top-navigation, so
+  // the providers' ad scripts cannot open popup tabs or redirect the top
+  // page from inside their frame. Same sandbox Lumi uses for CineSrc.
   4: { name: 'autoembed.me', episodeOffset: 0, baseUrl: 'https://player.autoembed.me', badge: 'Backup' },
   // vidsrc.me 301-redirects to vidsrc.sh (verified 2026-11-28) — the embed
   // points at the canonical .sh domain directly so the player chain has
@@ -43,15 +48,15 @@ const serverConfigs = {
   // an API. Movie /embed/movie/{id}, TV /embed/tv/{id}?s={s}&e={e} (query
   // params, NOT /season/episode path). Lumi default params baked in:
   // autoplay=true, autonext=false, continueprompt=false.
-  15: { name: 'CineSrc', episodeOffset: 0, baseUrl: 'https://cinesrc.st', badge: 'Multi', movie: '/embed/movie/{id}?autoplay=true&autonext=false&continueprompt=false', tv: '/embed/tv/{id}?s={s}&e={e}&autoplay=true&autonext=false&continueprompt=false' },
+  15: { name: 'CineSrc', episodeOffset: 0, baseUrl: 'https://cinesrc.st', badge: 'Multi', movie: '/embed/movie/{id}?autoplay=true&autonext=false&continueprompt=false', tv: '/embed/tv/{id}?s={s}&e={e}&autoplay=true&autonext=false&continueprompt=false', sandbox: 'allow-scripts allow-same-origin allow-presentation' },
   // BingeAPI (19): https://bingeapi.st/embed/movie/{id} and
   // /embed/tv/{id}/{s}/{e} — the standard embed shape, no template
   // needed. No key, no ads, 12 servers behind one iframe (per its docs).
-  19: { name: 'BingeAPI', episodeOffset: 0, baseUrl: 'https://bingeapi.st', badge: 'No Ads' },
+  19: { name: 'BingeAPI', episodeOffset: 0, baseUrl: 'https://bingeapi.st', badge: 'No Ads', sandbox: 'allow-scripts allow-same-origin allow-presentation' },
   // EmbedMaster (20): https://embedmaster.link/movie/{id} and
   // /tv/{id}/{s}/{e} — note NO /embed/ prefix, so template-based.
   // 10+ servers, 4K titles (per its docs). No account needed.
-  20: { name: 'EmbedMaster', episodeOffset: 0, baseUrl: 'https://embedmaster.link', badge: '4K', movie: '/movie/{id}', tv: '/tv/{id}/{s}/{e}' },
+  20: { name: 'EmbedMaster', episodeOffset: 0, baseUrl: 'https://embedmaster.link', badge: '4K', movie: '/movie/{id}', tv: '/tv/{id}/{s}/{e}', sandbox: 'allow-scripts allow-same-origin allow-presentation' },
 };
 
 export default function PlayerContainer({ type, id, season, episode, autoPlayNext, onNextEpisode, nextEpisodeTitle, episodeRuntime, onSyncTime, title, year }) {
@@ -905,7 +910,7 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
             src={buildUrl(currentServer)}
             title="Video Player"
             style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: 'none' }}
-            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen; screen-wake-lock"
             allowFullScreen
             sandbox={serverConfigs[currentServer]?.sandbox}
             referrerPolicy={serverConfigs[currentServer]?.originReferrer ? "origin" : "no-referrer-when-downgrade"}
