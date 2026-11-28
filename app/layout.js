@@ -45,7 +45,7 @@ export default function RootLayout({ children }) {
             and removes injected ad elements. See components/RedirectBlocker.js. */}
         <RedirectBlocker />
         <Navbar />
-        <main style={{ minHeight: '100vh' }}>{children}</main>
+        <main className="animate-page-enter" style={{ minHeight: '100vh' }}>{children}</main>
         <Footer />
 
         {/* Register Service Worker for PWA */}

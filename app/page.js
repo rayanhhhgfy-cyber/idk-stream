@@ -86,7 +86,7 @@ export default async function Home() {
   //                      🖥️ RENDER (DISPLAY)
   // ════════════════════════════════════════════════════════════════════
   return (
-    <div>
+    <div className="animate-fade-in">
       {/* ── Hero Section ──
           The big banner at the top with the featured trending items.
           Only shown if we have hero items to display. */}
@@ -109,7 +109,7 @@ export default async function Home() {
         {/* "Continue Watching" section — shows recently watched items.
             The id="history" allows the navbar's "History" link to
             scroll directly to this section (using /#history). */}
-        <div id="history">
+        <div id="history" className="animate-row-enter">
           <WatchHistory />
         </div>
 

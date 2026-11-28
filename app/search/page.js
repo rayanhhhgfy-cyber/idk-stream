@@ -161,7 +161,7 @@ function SearchContent() {
   //                      🖥️ RENDER (DISPLAY)
   // ════════════════════════════════════════════════════════════════════
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 24px' }}>
+    <div className="animate-fade-in" style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 24px' }}>
 
       {/* ── Page Title ── */}
       <h1 style={{
@@ -265,14 +265,14 @@ function SearchContent() {
           blocker (RedirectBlocker.js) must never remove anything inside
           this container, no matter what its inline styles look like. */}
       {!loading && results.length > 0 && (
-        <div data-search-results>
+        <div data-search-results className="animate-fade-in">
           {/* Results count text */}
           <p style={{ color: '#666', fontSize: '0.9rem', marginBottom: '24px' }}>
             Found <span style={{ color: 'white', fontWeight: 600 }}>{results.length}</span> results for "<span style={{ color: '#e50914' }}>{query}</span>"
           </p>
 
           {/* Grid of movie/show cards */}
-          <div style={{
+          <div className="stagger-children" style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
             gap: '20px',
@@ -291,7 +291,7 @@ function SearchContent() {
       {/* ── Empty State: No query entered yet ──
           Shows a friendly icon and message when the search box is empty. */}
       {!loading && !query && (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px 20px', textAlign: 'center' }}>
+        <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px 20px', textAlign: 'center' }}>
           <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: 'rgba(229,9,20,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '24px' }}>
             <Film style={{ width: 36, height: 36, color: '#e50914' }} />
           </div>
@@ -303,7 +303,7 @@ function SearchContent() {
       {/* ── Empty State: No results found ──
           Shows when the user searched but nothing matched. */}
       {!loading && query && results.length === 0 && !searchError && (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px 20px', textAlign: 'center' }}>
+        <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px 20px', textAlign: 'center' }}>
           <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: 'rgba(255,255,255,0.04)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '24px' }}>
             <SearchIcon style={{ width: 36, height: 36, color: '#333' }} />
           </div>
@@ -317,7 +317,7 @@ function SearchContent() {
           so we say so and offer a retry instead of pretending
           nothing matched. */}
       {!loading && query && searchError && (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px 20px', textAlign: 'center' }}>
+        <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px 20px', textAlign: 'center' }}>
           <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: 'rgba(229,9,20,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '24px' }}>
             <SearchIcon style={{ width: 36, height: 36, color: '#e50914' }} />
           </div>
@@ -325,6 +325,7 @@ function SearchContent() {
           <p style={{ color: '#555', fontSize: '0.95rem', marginBottom: '24px' }}>Something went wrong while searching. Please try again.</p>
           <button
             onClick={() => setRetryCount((c) => c + 1)}
+            className="btn-lift"
             style={{ background: '#e50914', border: 'none', borderRadius: '999px', padding: '12px 28px', color: 'white', fontSize: '1rem', fontWeight: 700, cursor: 'pointer' }}
           >
             Try again

@@ -69,6 +69,7 @@ export default function MovieCard({ movie, type = 'movie', compact = false }) {
   return (
     <Link
       href={`/watch/${mediaType}/${movie.id}`}
+      className="animate-card-enter"
       style={{
         textDecoration: 'none',
         display: 'block',

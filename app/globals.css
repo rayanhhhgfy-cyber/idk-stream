@@ -243,6 +243,48 @@ body {
   50% { transform: translateY(-6px); }      /* 6px up */
 }
 
+/* cardEnter: Cards fade in while rising slightly.
+   Used for: movie cards in rows and search results.
+   Visual: starts invisible and 14px below, ends visible at normal position.
+   Pair with an inline animation-delay for a staggered cascade. */
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* slideDownIn: Element fades in while sliding down from above.
+   Used for: the navbar entrance on page load. */
+@keyframes slideDownIn {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* dropdownIn: Small menus/dropdowns fade in while dropping slightly.
+   Used for: dropdowns and pop-in panels.
+   Visual: starts invisible, 8px up and 98% size, ends normal. */
+@keyframes dropdownIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 
 /* ═══════════════════════════════════════════════════════════════════════
    SECTION 5: ANIMATION UTILITY CLASSES
@@ -300,6 +342,94 @@ body {
   animation: float 3s ease-in-out infinite;
 }
 
+/* Card entrance — fade + rise 14px, 0.45s. Pair with an inline
+   animation-delay (or a .stagger-children parent) for a cascade. */
+.animate-card-enter {
+  animation: cardEnter 0.45s ease-out both;
+}
+
+/* Section/row entrance — fade + rise 30px, 0.55s */
+.animate-row-enter {
+  animation: fadeInUp 0.55s ease-out both;
+}
+
+/* Navbar entrance — fade + slide down, 0.5s */
+.animate-nav-enter {
+  animation: slideDownIn 0.5s ease-out both;
+}
+
+/* Dropdown/pop-in entrance — fade + drop + grow, 0.25s */
+.animate-dropdown {
+  animation: dropdownIn 0.25s ease-out both;
+}
+
+/* Page entrance — gentle fade, 0.4s (applied to <main>) */
+.animate-page-enter {
+  animation: fadeIn 0.4s ease-out both;
+}
+
+/* Loading spinner — continuous rotation */
+.animate-spin {
+  animation: spin 0.8s linear infinite;
+}
+
+/* ── Hover lifts ──
+   Subtle lift on hover for buttons. Transform/opacity only, so the
+   compositor handles them smoothly. */
+.btn-lift {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.btn-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(229, 9, 20, 0.35);
+}
+
+/* Hero buttons: lift on hover (the buttons carry inline styles, so the
+   shadow/background overrides need !important to win). */
+.hero-btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 28px rgba(229, 9, 20, 0.5) !important;
+}
+.hero-btn-ghost:hover {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.14) !important;
+}
+
+/* Navbar links: red underline grows in from the left on hover. */
+.nav-link {
+  position: relative;
+}
+.nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  height: 2px;
+  width: 100%;
+  background: #e50914;
+  border-radius: 2px;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s ease;
+}
+.nav-link:hover::after {
+  transform: scaleX(1);
+}
+
+/* Navbar logo: gentle grow on hover. */
+.nav-logo {
+  transition: transform 0.25s ease;
+}
+.nav-logo:hover {
+  transform: scale(1.03);
+}
+
+/* Movie-row arrow buttons: turn red on hover. */
+.row-arrow-btn:hover {
+  background: rgba(229, 9, 20, 0.85) !important;
+  border-color: rgba(229, 9, 20, 0.6) !important;
+}
+
 
 /* ═══════════════════════════════════════════════════════════════════════
    SECTION 5b: STAGGERED CHILDREN ANIMATIONS
@@ -327,6 +457,16 @@ body {
 .stagger-children > *:nth-child(8) { animation-delay: 0.4s; }
 .stagger-children > *:nth-child(9) { animation-delay: 0.45s; }
 .stagger-children > *:nth-child(10) { animation-delay: 0.5s; }
+.stagger-children > *:nth-child(11) { animation-delay: 0.55s; }
+.stagger-children > *:nth-child(12) { animation-delay: 0.6s; }
+.stagger-children > *:nth-child(13) { animation-delay: 0.65s; }
+.stagger-children > *:nth-child(14) { animation-delay: 0.7s; }
+.stagger-children > *:nth-child(15) { animation-delay: 0.75s; }
+.stagger-children > *:nth-child(16) { animation-delay: 0.8s; }
+.stagger-children > *:nth-child(17) { animation-delay: 0.85s; }
+.stagger-children > *:nth-child(18) { animation-delay: 0.9s; }
+.stagger-children > *:nth-child(19) { animation-delay: 0.95s; }
+.stagger-children > *:nth-child(20) { animation-delay: 1s; }
 
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -479,4 +619,20 @@ body {
 }
 .ui-glass-divider {
   background: var(--ui-glass-divider);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   SECTION 8: REDUCED MOTION
+   ═══════════════════════════════════════════════════════════════════════
+   If the user has asked their OS/browser for reduced motion, every
+   animation and transition on the site collapses to near-instant.
+   Content never gets stuck invisible, spinners stop spinning, and
+   the hero crossfade becomes an instant swap. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

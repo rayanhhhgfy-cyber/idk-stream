@@ -99,7 +99,7 @@ export default function MovieRow({ title, items = [], type }) {
   // ════════════════════════════════════════════════════════════════════
   return (
     // ── Section wrapper ──
-    <section style={{ marginBottom: '48px', position: 'relative' }}>
+    <section className="animate-row-enter" style={{ marginBottom: '48px', position: 'relative' }}>
 
       {/* ── Section Title ──
           The heading text like "🔥 Trending This Week".
@@ -125,6 +125,7 @@ export default function MovieRow({ title, items = [], type }) {
             Clicking scrolls the row to the left. */}
         {!isMobile && (
           <button
+            className="row-arrow-btn"
             onClick={() => scroll('left')}
             style={{
               position: 'absolute',
@@ -178,6 +179,7 @@ export default function MovieRow({ title, items = [], type }) {
           {items.map((item, index) => (
             <div
               key={item.id}
+              className="animate-card-enter"
               style={{
                 flexShrink: 0,
                 animationDelay: `${index * 0.05}s`, // Stagger: each card appears slightly later
@@ -197,6 +199,7 @@ export default function MovieRow({ title, items = [], type }) {
             Scrolls the row to the right. */}
         {!isMobile && (
           <button
+            className="row-arrow-btn"
             onClick={() => scroll('right')}
             style={{
               position: 'absolute',

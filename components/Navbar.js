@@ -157,6 +157,7 @@ export default function Navbar() {
           Backdrop-filter: blur effect when scrolled (glassmorphism).
           ══════════════════════════════════════════════════════════ */}
       <nav
+        className="animate-nav-enter"
         style={{
           position: 'fixed',
           top: 0,
@@ -180,7 +181,7 @@ export default function Navbar() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '32px' }}>
 
           {/* LOGO */}
-          <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
+          <Link href="/" className="nav-logo" style={{ display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
             <div style={{
               background: '#e50914',
               padding: '6px',
@@ -208,6 +209,7 @@ export default function Navbar() {
               <Link
                 key={link.name}
                 href={link.href}
+                className="nav-link"
                 style={{
                   color: 'rgba(255,255,255,0.7)',
                   textDecoration: 'none',

@@ -174,6 +174,7 @@ export default function Hero({ featured }) {
           Uses the "animate-fade-in-up" CSS class for a nice entrance.
           ══════════════════════════════════════════════════════════ */}
       <div
+        key={current.id}
         className="animate-fade-in-up"
         style={{
           position: 'absolute',
@@ -291,6 +292,7 @@ export default function Hero({ featured }) {
           {/* "Watch Now" — Primary red button with play icon */}
           <Link
             href={`/watch/${mediaType}/${current.id}`}
+            className="hero-btn-primary"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -314,6 +316,7 @@ export default function Hero({ featured }) {
           {/* "More Info" — Secondary ghost button with info icon */}
           <Link
             href={`/watch/${mediaType}/${current.id}`}
+            className="hero-btn-ghost"
             style={{
               display: 'inline-flex',
               alignItems: 'center',

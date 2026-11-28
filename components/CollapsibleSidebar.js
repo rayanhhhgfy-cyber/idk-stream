@@ -19,6 +19,7 @@ export default function CollapsibleSidebar({ children, title = 'Chat' }) {
         {isOpen && (
           <div
             data-safe-overlay="true"
+            className="animate-fade-in"
             onClick={() => setIsOpen(false)}
             style={{
               position: 'fixed', inset: 0, zIndex: 45,
@@ -63,6 +64,7 @@ export default function CollapsibleSidebar({ children, title = 'Chat' }) {
         {!isOpen && (
           <button
             onClick={() => setIsOpen(true)}
+            className="animate-fade-in"
             style={{
               position: 'fixed', bottom: '20px', right: '20px', zIndex: 40,
               width: '56px', height: '56px', borderRadius: '50%',
@@ -119,6 +121,7 @@ export default function CollapsibleSidebar({ children, title = 'Chat' }) {
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
+          className="animate-fade-in"
           style={{
             position: 'absolute', left: '-44px', top: '50%', transform: 'translateY(-50%)',
             width: '40px', height: '40px', borderRadius: '10px 0 0 10px',
