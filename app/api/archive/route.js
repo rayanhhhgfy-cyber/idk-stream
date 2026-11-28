@@ -31,6 +31,15 @@ function contentTypeFor(file) {
   return 'video/mp4';
 }
 
+// Ported from Lumi (superhexa/lumi): guards for the same-origin media proxy.
+function safeIdentifier(value) {
+  return /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,199}$/.test(value);
+}
+
+function safeMediaFile(value) {
+  return value.length > 0 && value.length <= 300 && !/[\\/\0\r\n]/.test(value) && /\.(mp4|webm|ogv)$/i.test(value);
+}
+
 function isTrailerItem(meta) {
   const values = [];
   const subject = meta?.metadata?.subject;
@@ -66,7 +75,11 @@ function pickFiles(files, identifier, minLengthSeconds = 1800) {
     return score(b) - score(a);
   });
   return playable.slice(0, 4).map((f) => ({
-    streamUrl: `${ARCHIVE}/download/${identifier}/${encodeURIComponent(f.name)}`,
+    // Same-origin proxy URL (ported from Lumi): the player gets the bytes
+    // from our own origin instead of archive.org directly — iOS Safari
+    // chokes on the direct URL's cross-origin 302 to the ia*.us.archive.org
+    // host, while the proxied stream (with Range forwarded) plays.
+    streamUrl: `/api/archive?media=1&identifier=${encodeURIComponent(identifier)}&file=${encodeURIComponent(f.name)}`,
     contentType: contentTypeFor(f.name),
     file: f.name,
   }));
@@ -74,6 +87,39 @@ function pickFiles(files, identifier, minLengthSeconds = 1800) {
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
+  // Same-origin media proxy (ported from Lumi, superhexa/lumi): stream the
+  // archive.org file through our own origin so the native <video> never
+  // sees the direct URL's cross-origin 302 — that redirect is what iOS
+  // Safari chokes on. Range is forwarded so seeking works; the CDN caches
+  // the chunks (max-age=86400) so repeat plays don't re-hit the function.
+  if (searchParams.get('media') === '1') {
+    const identifier = searchParams.get('identifier') || '';
+    const file = searchParams.get('file') || '';
+    if (!safeIdentifier(identifier) || !safeMediaFile(file)) {
+      return new Response('Invalid media identifier', { status: 400 });
+    }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 40_000);
+    try {
+      const upstream = `${ARCHIVE}/download/${encodeURIComponent(identifier)}/${encodeURIComponent(file)}`;
+      const headers = { Accept: '*/*', 'User-Agent': 'Mozilla/5.0 idk-stream/1.0', Referer: 'https://archive.org/' };
+      const range = request.headers.get('range');
+      if (range && /^bytes=\d*-\d*$/.test(range)) headers.Range = range;
+      const response = await fetch(upstream, { headers, signal: controller.signal, redirect: 'follow' });
+      if (!response.ok || !response.body) return new Response('Archive media unavailable', { status: 502 });
+      const output = new Headers({ 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': response.headers.get('accept-ranges') || 'bytes' });
+      for (const name of ['content-type', 'content-length', 'content-range', 'etag', 'last-modified']) {
+        const value = response.headers.get(name);
+        if (value) output.set(name, value);
+      }
+      return new Response(response.body, { status: response.status, headers: output });
+    } catch {
+      return new Response('Archive media unavailable', { status: 502 });
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
   const title = (searchParams.get('title') || '').trim();
   const year = (searchParams.get('year') || '').trim();
   // Feature films run 30+ minutes, TV episodes 10+; anything shorter is a
