@@ -51,12 +51,14 @@ const serverConfigs = {
   // do nothing. allow-forms does NOT enable popups — those need
   // allow-popups, which is deliberately absent.
   // Extended 2026-11-28 to autoembed/vidsrc/VAPlayer at Rayyan's order
-  // ("block every single redirect"): the sandbox is the ONLY parent-side
-  // mechanism that stops a popup opened from inside a cross-origin
-  // iframe — the top window's window.open patch cannot reach in there.
-  // RISK: a provider may detect the sandbox and refuse to play (EmbedMaster
-  // does). If one of the three stops playing on Rayyan's real phone,
-  // unsandbox that one only.
+  // ("block every single redirect") — then REVERTED the same night: ALL
+  // THREE detect the sandbox and refuse to play ("This content can't be
+  // embedded in a sandboxed frame... Please use iframe without sandbox
+  // attribute", reported by Rayyan on his phone). Only CineSrc + BingeAPI
+  // play sandboxed. The sandbox is still the ONLY parent-side mechanism
+  // that stops a popup opened from inside a cross-origin iframe — the top
+  // window's window.open patch cannot reach in there — but it cannot be
+  // used on a provider that detects it.
   // The click shield is skipped for sandboxed servers (see below): the
   // sandbox already blocks what the shield guards against, and the shield
   // would eat the first tap on the Turnstile checkbox / Play button.
@@ -65,12 +67,12 @@ const serverConfigs = {
   // attribute from iframe or open the player in a new tab", reported by
   // Rayyan on his phone). BingeAPI plays fine sandboxed; CineSrc too.
   // EmbedMaster keeps the click shield + RedirectBlocker for popups.
-  4: { name: 'autoembed.me', episodeOffset: 0, baseUrl: 'https://player.autoembed.me', badge: 'Backup', sandbox: 'allow-scripts allow-same-origin allow-presentation allow-forms' },
+  4: { name: 'autoembed.me', episodeOffset: 0, baseUrl: 'https://player.autoembed.me', badge: 'Backup' },
   // vidsrc.me 301-redirects to vidsrc.sh (verified 2026-11-28) — the embed
   // points at the canonical .sh domain directly so the player chain has
   // one fewer redirect hop (its gate tokens expire in ~1 min).
-  5: { name: 'vidsrc.me', episodeOffset: 0, baseUrl: 'https://vidsrc.sh', badge: 'Multi-Lang', sandbox: 'allow-scripts allow-same-origin allow-presentation allow-forms' },
-  6: { name: 'VAPlayer', episodeOffset: 0, baseUrl: 'https://vaplayer.ru', badge: 'VidAPI', sandbox: 'allow-scripts allow-same-origin allow-presentation allow-forms' },
+  5: { name: 'vidsrc.me', episodeOffset: 0, baseUrl: 'https://vidsrc.sh', badge: 'Multi-Lang' },
+  6: { name: 'VAPlayer', episodeOffset: 0, baseUrl: 'https://vaplayer.ru', badge: 'VidAPI' },
   14: { name: 'Bingr', isBingr: true, badge: 'Direct' },
   // CineSrc (15): ported from Lumi (tmdb-player-sources.ts) — embed, not
   // an API. Movie /embed/movie/{id}, TV /embed/tv/{id}?s={s}&e={e} (query
@@ -126,10 +128,9 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
   // a popup tab. The sandbox attribute (no allow-popups, no
   // allow-top-navigation) is what actually stops that: it blocks popups
   // and top-page redirects from inside the frame. 2026-11-28 it went on
-  // CineSrc/BingeAPI (both play fine sandboxed) and then on
-  // autoembed/vidsrc/VAPlayer at Rayyan's order ("block every single
-  // redirect"). EmbedMaster is the one exception: its player detects the
-  // sandbox and refuses to play, so it stays unsandboxed with the shield.
+  // CineSrc/BingeAPI (both play fine sandboxed). It was also tried on
+  // autoembed/vidsrc/VAPlayer and on EmbedMaster, but all four detect the
+  // sandbox and refuse to play, so they stay unsandboxed with the shield.
   // The shield itself is an invisible overlay that swallows the FIRST
   // click (the ad-triggering click), then steps aside so real playback
   // clicks reach the player. It re-arms every time the player reloads
@@ -139,7 +140,7 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
   // own native <video> element and has no ad redirects to eat.
   // User-visible behaviour: the first tap on the video does nothing;
   // the second tap plays. That is the trade-off for no redirects.
-  // Skipped for sandboxed servers (CineSrc/BingeAPI/autoembed/vidsrc/VAPlayer): the
+  // Skipped for sandboxed servers (CineSrc/BingeAPI): the
   // sandbox already blocks popups (no allow-popups) and top-navigation
   // (no allow-top-navigation), so the shield's protection is redundant
   // there — and the shield would eat the first tap on BingeAPI's
