@@ -25,7 +25,10 @@ const serverConfigs = {
   // Removed 2026-11-25 at Rayyan's order ("remove the dead servers").
   // Do not re-add without a live browser test proving they play here.
   4: { name: 'autoembed.me', episodeOffset: 0, baseUrl: 'https://player.autoembed.me', badge: 'Backup' },
-  5: { name: 'vidsrc.me', episodeOffset: 0, baseUrl: 'https://vidsrc.me', badge: 'Multi-Lang' },
+  // vidsrc.me 301-redirects to vidsrc.sh (verified 2026-11-28) — the embed
+  // points at the canonical .sh domain directly so the player chain has
+  // one fewer redirect hop (its gate tokens expire in ~1 min).
+  5: { name: 'vidsrc.me', episodeOffset: 0, baseUrl: 'https://vidsrc.sh', badge: 'Multi-Lang' },
   6: { name: 'VAPlayer', episodeOffset: 0, baseUrl: 'https://vaplayer.ru', badge: 'VidAPI' },
   11: { name: 'Archive', isArchive: true, badge: 'Free' },
   14: { name: 'Bingr', isBingr: true, badge: 'Direct' },
