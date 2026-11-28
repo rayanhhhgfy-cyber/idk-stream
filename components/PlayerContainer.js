@@ -84,6 +84,19 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
     setTimeout(() => setClickShieldArmed(true), 0);
   }, [currentServer, id, season, episode, quality]);
 
+  // Where a pointer press on the shield started (client coords). A drag
+  // must ALSO disarm the shield, not just a click: the providers'
+  // CAPTCHAs (autoembed rotation, VAPlayer slider) are DRAG-based, and a
+  // drag never fires a click event — so a click-only shield ate every
+  // drag forever and the CAPTCHA could never be solved, the user burned
+  // the provider token's lifetime fighting it, and the player then
+  // rejected the token ("403 / invalid api token"). A click (no real
+  // movement) is still eaten by onClick below, so the ad-click protection
+  // is unchanged; only a genuine drag disarms early. The current drag is
+  // still lost (its pointerdown already landed on the shield), but the
+  // NEXT drag reaches the player and the CAPTCHA becomes solvable.
+  const shieldDragStartRef = useRef(null);
+
   const iframeRef = useRef(null);
   const videoRef = useRef(null);
   const autoPlayTimerRef = useRef(null);
@@ -874,11 +887,35 @@ export default function PlayerContainer({ type, id, season, episode, autoPlayNex
             (the ad-triggering click) and then steps aside. Rendered above
             the iframe (zIndex 15) but below the PiP button (25) and the
             auto-play countdown (20), so those stay clickable. Only for
-            iframe players; never over the native Archive/Bingr <video>. */}
+            iframe players; never over the native Archive/Bingr <video>.
+            It also steps aside on a genuine drag (pointer moved > 8px):
+            the providers' CAPTCHAs are drag-based and a drag never fires
+            a click, so a click-only shield would eat every drag forever
+            and the CAPTCHA could never be solved (regression 2026-11-28:
+            autoembed/VAPlayer "403 / invalid api token" on the new
+            version while the previous version played). */}
         {playerReady && !isDirectServer && !serverConfigs[currentServer].isHls && clickShieldArmed && !embedBlocked && (
           <div
             aria-hidden="true"
             data-click-shield="true"
+            onPointerDown={(e) => {
+              shieldDragStartRef.current = { x: e.clientX, y: e.clientY };
+            }}
+            onPointerMove={(e) => {
+              const s = shieldDragStartRef.current;
+              if (!s) return;
+              if (Math.abs(e.clientX - s.x) > 8 || Math.abs(e.clientY - s.y) > 8) {
+                shieldDragStartRef.current = null;
+                console.info('[PlayerContainer] Click shield stepped aside for a drag (provider CAPTCHA)');
+                setClickShieldArmed(false);
+              }
+            }}
+            onPointerUp={() => {
+              shieldDragStartRef.current = null;
+            }}
+            onPointerCancel={() => {
+              shieldDragStartRef.current = null;
+            }}
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
